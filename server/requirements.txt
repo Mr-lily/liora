@@ -1,0 +1,12 @@
+# Direct runtime versions exercised by the public build (CPython 3.13).
+fastapi==0.168.1
+uvicorn[standard]==0.57.0
+websockets==17.4
+sqlmodel==0.0.50
+pydantic==2.14.4
+pydantic-settings==2.16.4
+python-jose[cryptography]==3.5.0
+httpx==0.29.0
+python-multipart==0.0.34
+python-docx==1.2.0
+openpyxl==3.1.5

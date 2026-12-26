@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- XML overlays use the same roles as the Compose theme even outside an Activity. -->
+    <color name="overlay_canvas">#FFFDF8</color>
+    <color name="overlay_ink">#162F40</color>
+    <color name="overlay_muted">#536B77</color>
+    <color name="overlay_brand">#086864</color>
+    <color name="overlay_on_brand">#FFFFFF</color>
+    <color name="overlay_soft">#EAF0EF</color>
+    <color name="overlay_edge">#C8D7D4</color>
+    <color name="overlay_ready">#FAF1DF</color>
+    <color name="overlay_active">#E2F2EB</color>
+    <color name="overlay_warning">#80501C</color>
+    <color name="overlay_error">#A4382B</color>
+    <color name="overlay_error_soft">#FFE9E4</color>
+    <color name="overlay_disabled_ink">#526764</color>
+    <color name="overlay_disabled_fill">#DEE5E2</color>
+    <color name="overlay_ripple">#36086864</color>
+    <color name="overlay_ripple_on_brand">#44FFFFFF</color>
+</resources>

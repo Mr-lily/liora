@@ -1,0 +1,741 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#F5F7F4">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Liora">
+<title>Liora · 直播控制台</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Crect width='18' height='18' rx='4.5' fill='%230C655C'/%3E%3Crect x='5' y='7.2' width='1.7' height='3.6' rx='.85' fill='%23F7FCF7' opacity='.55'/%3E%3Crect x='8.15' y='5.2' width='1.7' height='7.6' rx='.85' fill='%23F7FCF7'/%3E%3Crect x='11.3' y='6.4' width='1.7' height='5.2' rx='.85' fill='%23F7FCF7' opacity='.78'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="/api/v1/console/icon.svg">
+<link rel="stylesheet" href="/api/v1/console/style.css?v=0.4.7-selfhost-1">
+<link rel="manifest" href="/api/v1/console/manifest.webmanifest">
+</head>
+<body>
+<div id="login" class="login-wrap">
+  <form class="login-card" id="loginForm">
+    <div class="login-brand">
+      <i class="mark" aria-hidden="true">
+        <svg viewBox="0 0 18 18" width="18" height="18">
+          <rect x="3.6" y="7.1" width="1.7" height="3.8" rx=".85" opacity=".5"/>
+          <rect x="6.9" y="4.9" width="1.7" height="8.2" rx=".85"/>
+          <rect x="10.2" y="6.3" width="1.7" height="5.4" rx=".85" opacity=".78"/>
+          <rect x="13.5" y="7.6" width="1.7" height="2.8" rx=".85" opacity=".45"/>
+        </svg>
+      </i>
+      <h1>Liora</h1>
+    </div>
+    <p class="sub">登录运营工作台，准备话术并管理现场播报。</p>
+    <label>手机号<input id="phone" type="tel" required placeholder="账号手机号" autocomplete="username"></label>
+    <label>密码<input id="password" required type="password" placeholder="输入密码" autocomplete="current-password"></label>
+    <button class="primary" type="submit">登录</button>
+    <p class="err" id="loginErr"></p>
+  </form>
+</div>
+
+<div id="app" hidden>
+  <header class="topbar">
+    <span class="brand">
+      <i class="mark" aria-hidden="true">
+        <svg viewBox="0 0 18 18" width="18" height="18">
+          <rect x="3.6" y="7.1" width="1.7" height="3.8" rx=".85" opacity=".5"/>
+          <rect x="6.9" y="4.9" width="1.7" height="8.2" rx=".85"/>
+          <rect x="10.2" y="6.3" width="1.7" height="5.4" rx=".85" opacity=".78"/>
+          <rect x="13.5" y="7.6" width="1.7" height="2.8" rx=".85" opacity=".45"/>
+        </svg>
+      </i>
+      <span class="brand-txt">
+        <strong>Liora</strong>
+        <em>直播控制台</em>
+      </span>
+    </span>
+    <nav class="tabs" aria-label="主导航">
+      <small class="nav-group" aria-hidden="true">直播现场</small>
+      <button class="tab active" type="button" data-tab="live" aria-label="播报工作台" aria-controls="tab-live" aria-current="page" data-mobile-label="现场"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v12H4z"/><path d="M8 21h8m-4-4v4"/><path d="M8 13v-2m4 2V8m4 5v-3"/></svg><span>播报工作台</span></button>
+      <small class="nav-group" aria-hidden="true">开播准备</small>
+      <button class="tab" type="button" data-tab="rooms" aria-label="直播间" aria-controls="tab-rooms" data-mobile-label="直播间"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8l9-5 9 5"/><path d="M5 8v12h14V8"/><path d="M9 20v-7h6v7"/></svg><span>直播间</span></button>
+      <button class="tab" type="button" data-tab="scripts" aria-label="话术库" aria-controls="tab-scripts" data-mobile-label="话术"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span>话术库</span></button>
+      <small class="nav-group" aria-hidden="true">记录</small>
+      <button class="tab" type="button" data-tab="logs" aria-label="场后复盘" aria-controls="tab-logs" data-mobile-label="复盘"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h16"/><path d="M8 16v-3m4 3V8m4 8v-5"/></svg><span>场后复盘</span></button>
+      <small class="nav-group" aria-hidden="true">账号与偏好</small>
+      <button class="tab" type="button" data-tab="settings" aria-label="设置" aria-controls="tab-settings" data-mobile-label="设置"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h8m4 0h6M3 17h3m4 0h11"/><path d="M11 4h4v6h-4zM6 14h4v6H6z"/></svg><span>设置</span></button>
+    </nav>
+    <button class="back-to-live" id="backToLive" type="button" data-desk-nav="live" hidden>返回现场</button>
+    <div class="account"><span class="who" id="who"></span><button class="ghost" id="btnLogout">退出登录</button></div>
+  </header>
+
+  <main>
+    <section class="panel active" id="tab-live">
+      <div class="desk">
+        <header class="desk-head"><div><p class="eyebrow">直播现场 <button type="button" id="openReleaseNotes" class="text-btn" aria-controls="releaseNotesPanel">更新说明</button></p><h1 tabindex="-1">播报工作台</h1></div>
+          <div class="task-picker">
+            <label for="taskSelect">当前任务</label><select id="taskSelect" aria-label="选择播报任务"></select>
+            <button type="button" id="btnNewTask" class="new-task-entry" aria-haspopup="dialog" aria-controls="newTaskBox" disabled><span aria-hidden="true">＋</span>新建任务</button>
+            <button type="button" id="btnRefreshTasks" class="ghost sm task-refresh" aria-label="刷新任务" title="刷新任务"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7v5h-5"/><path d="M19.5 10a8 8 0 1 0-.9 6"/></svg></button>
+          </div>
+        </header>
+        <dialog id="newTaskBox" class="new-task-dialog" aria-labelledby="newTaskTitle" aria-describedby="newTaskHint">
+          <form id="newTaskForm">
+            <h2 id="newTaskTitle">新建播报任务</h2>
+            <p class="new-task-intro" id="newTaskHint">创建后不会自动开始播报。</p>
+            <label class="task-field" for="newTaskName">任务名称 <span>选填</span>
+              <input id="newTaskName" type="text" placeholder="例如：周五下午场" autofocus>
+            </label>
+            <label class="task-field" for="newTaskRoom">直播间
+              <select id="newTaskRoom" required></select>
+            </label>
+            <div id="newTaskNeedsRoom" class="room-needed" hidden>还没有登记直播间。<button type="button" class="text-btn" id="btnAddRoomForTask">去添加直播间</button></div>
+            <label class="cb" id="copyTaskBox" hidden><input type="checkbox" id="copyTaskConfig"><span>沿用当前任务的音色与播报设置</span></label>
+            <details id="newTaskVoices" class="mini"><summary>选择与试听音色（选填）</summary>
+              <div class="voice-pick"><label for="newTaskAnchorVoice">主播音色</label><select id="newTaskAnchorVoice"></select><button type="button" class="ghost sm" id="newTaskAnchorVoicePreview" disabled aria-label="试听主播音色">试听</button></div>
+              <div class="voice-pick"><label for="newTaskAssistantVoice">助播音色</label><select id="newTaskAssistantVoice"></select><button type="button" class="ghost sm" id="newTaskAssistantVoicePreview" disabled aria-label="试听助播音色">试听</button></div>
+              <p id="newTaskVoiceGuide" class="voice-guide">试听不会保存设置。请在直播伴侣未推流或已静音时试听。</p>
+              <p id="newTaskVoiceStatus" class="voice-status" role="status" aria-live="polite"></p>
+            </details>
+            <p class="task-form-error" id="newTaskErr" role="alert" hidden></p>
+            <div class="task-dialog-actions"><button type="button" class="ghost" id="btnCloseTask">返回工作台</button><button type="submit" id="btnCreateTask" class="primary">创建任务</button></div>
+          </form>
+        </dialog>
+        <div class="mobile-guide" id="mobileGuide" hidden><span>手机默认只看不播。切换页面不会结束当前任务。</span><button type="button" class="ghost sm" id="btnDismissMobileGuide">知道了</button></div>
+        <section class="stage" aria-labelledby="stageTitle">
+          <div class="stage-copy"><div class="context-line"><span id="taskPill" class="pill">读取中</span><span id="stageRoom"></span></div>
+            <h2 id="stageTitle">正在读取任务…</h2><p id="stageHint">确认此账号的直播间与任务后，再提供对应操作。</p>
+            <div id="libraryPicker" hidden>
+              <div class="library-line">
+                <label for="playLibrary">本场话术库</label>
+                <select id="playLibrary" aria-describedby="libraryHint"></select>
+                <label class="cb" id="sharedOption"><input type="checkbox" id="playShared"><span>同时使用通用话术</span></label>
+              </div>
+              <p id="libraryHint" role="status"></p>
+            </div>
+          </div>
+          <div class="stage-actions">
+            <button class="primary" id="btnPrepare" hidden>添加直播间</button>
+            <button class="primary" id="btnStart" hidden>开始播报</button><button class="primary" id="btnPause" hidden>暂停播报</button>
+            <button class="primary" id="btnResume" hidden>继续播报</button><button class="stop" id="btnStop" hidden>结束播报</button>
+            <button class="ghost" data-desk-nav="logs" id="btnReview" hidden>查看本场记录</button>
+          </div>
+        </section>
+        <details class="audio-check" id="audioPath" hidden>
+          <summary><b>开播验声</b><span id="deskRouteStatus" role="status">网页有声 → 直播伴侣系统音频有电平 → 另机能听见</span></summary>
+          <button type="button" class="primary sm" id="btnDeskRouteAuto">自动配置本机播报输出</button>
+          <p class="hint">仅同一台电脑。第一次由你在直播伴侣分别选 AI 声音和真人麦克风；本页不录音、不开播。</p>
+          <ol><li><b>网页</b> 在「设置」试听一句，确认本机从哪个设备出声。</li>
+          <li><b>直播伴侣</b> 在实际推流的设备上查看混音器。试听时，「系统音频」或对应应用音频源的电平应跟着跳动，不是麦克风电平。没有变化，先核对采集源、输出设备和静音开关。</li>
+          <li><b>观众端</b> 开播后用另一台设备戴耳机进直播间听一句。网页出声和混音器有电平都不能代替这一步。</li></ol>
+          <p>若网页在电脑、推流在手机，两台设备不会自动传声；需接入推流端支持的音频通道。不要把手机麦克风对着扬声器，以免回采杂音或啸叫。</p>
+          <button type="button" class="text-btn" data-desk-nav="settings" data-focus="ttsVoice">去音色与输出设置</button>
+        </details>
+        <div id="deskFeedback" role="status" hidden></div>
+        <p id="offlineAudioNote" class="side-note" hidden>静音测试模式：可运行话术、任务与弹幕流程，但没有真实语音。需要出声时，请由部署者在服务端配置 TTS 供应商。</p>
+        <section id="firstSteps" class="paper first-steps" hidden>
+          <h2>第一次用，从这里准备</h2>
+          <ol><li><b>登记直播间</b><span>粘贴分享链接或输入房号。</span><button class="text-btn" data-desk-nav="rooms" data-focus="roomUrl">管理直播间</button></li>
+          <li><b>准备话术</b><span>录入要读的话，或从已有文档导入。</span><button class="text-btn" data-desk-nav="scripts">准备话术</button></li>
+          <li><b>创建播报任务</b><span>点上方「新建任务」选房间，稍后手动开始。</span></li></ol>
+        </section>
+        <div class="work-grid" id="showDesk" hidden>
+          <div class="main-lane">
+            <section class="paper feed-paper"><div class="paper-heading"><div><h2>现场动态</h2><p class="mini-note">按到达顺序显示，最新在下。</p></div>
+              <span class="wire-label">指令连接 <span id="wsPill" class="pill">未连接</span></span></div>
+              <div class="feed-tools"><div id="feedFilter">
+              <button class="active" aria-pressed="true" data-feed="all">全部</button>
+              <button aria-pressed="false" data-feed="speak">只看播报</button>
+              <button aria-pressed="false" data-feed="dm">只看弹幕</button>
+            </div>
+            <button id="btnClearFeed" class="ghost sm">清空本页</button>
+</div>
+              <div class="feed" id="feed" tabindex="0" aria-label="现场播报与弹幕记录"><div class="feed-empty">有播报或弹幕后会显示在这里。</div></div>
+            </section>
+            <section class="paper"><div class="paper-heading"><h2>临时插播</h2><span class="mini-note">仅当前任务</span></div><div class="insert-bar">
+            <input aria-label="临时插播内容" id="manualText" placeholder="输入一句临时通知或回答">
+            <button class="primary" id="btnSpeak">发送插播</button>
+          </div>
+          <div class="btn-group two">
+            <button id="btnSkip">跳过当前一句</button>
+            <button id="btnAiGen" class="ghost">AI 生成一句</button>
+          </div>
+          <details class="mini">
+            <summary>测试工具：模拟弹幕</summary><p class="hint">发送到当前任务，可能触发真实播报。</p>
+            <div class="row">
+              <input id="dmNick" placeholder="昵称" value="测试观众">
+            </div>
+            <div class="row">
+              <select id="dmType">
+                <option value="chat">弹幕</option>
+                <option value="member">进场</option>
+                <option value="follow">关注</option>
+                <option value="like">点赞</option>
+                <option value="gift">礼物</option>
+              </select>
+            </div>
+            <div class="row">
+              <input id="dmText" placeholder="弹幕内容，如：多少钱">
+            </div>
+            <div class="btn-group two">
+              <button id="btnSendDm">发送</button>
+              <button id="btnBurst" class="ghost">连发 10 条</button>
+            </div>
+          </details>
+</section>
+          </div>
+          <aside class="desk-side">
+            <section class="paper"><div class="paper-heading"><h2>弹幕连接</h2><span id="captureStatus" class="pill">未确认</span></div>
+              <p id="captureHint" class="side-note">开启收件后，将接入地址和密钥交给你有权使用的弹幕提供方。</p>
+              <div class="inline-actions"><button id="btnGoLive">开启弹幕接收</button><button class="ghost" id="btnEndLive">停止接收</button>
+                <button class="ghost" type="button" id="btnEventKey" hidden>生成接入密钥</button><button class="text-btn" type="button" id="btnRevokeKey" hidden>撤销接入密钥</button></div>
+              <dialog id="eventKeyDialog" class="new-task-dialog" aria-labelledby="keyHeading">
+                <h2 id="keyHeading">连接已授权的弹幕来源</h2><p>只将此凭据保存到受信任的平台适配器服务端。不要发到直播间、聊天记录或公开仓库。密钥仅显示这一次。</p>
+                <label>接收地址（POST JSON）<input id="evtUrl" readonly></label>
+                <label>外部房间标识<input id="evtRoom" readonly></label>
+                <label>请求头 X-Liora-Event-Token<input id="evtToken" type="password" autocomplete="off" readonly></label>
+                <div class="inline-actions"><button type="button" class="ghost sm" id="btnShowKey">显示</button><button type="button" class="ghost sm" id="btnCopyKey">复制密钥</button></div>
+                <p id="evtExpiry" class="hint"></p>
+                <p class="hint">重发同一事件 ID 不会重复入队。生成新密钥、手动撤销或停止接收都会使原密钥失效。</p>
+                <button id="btnCloseKey" class="primary" type="button">已保存，关闭</button>
+              </dialog>
+            </section>
+            <section class="paper"><div class="paper-heading"><h2>异常提醒</h2><span id="alertLevel" class="pill">—</span></div><div class="row" style="margin-bottom:10px">
+            <span id="alertSummary" class="muted" style="flex:1;min-width:0"></span>
+            <button id="btnReloadAlerts" class="ghost sm">刷新异常</button>
+          </div>
+          <div class="alert-list" id="alertList"></div>
+          <p class="mini-note">服务端正常不等于观众听得到，请用另一台设备听回放。</p>
+</section>
+            <details class="paper drawer" id="statusDrawer"><summary>运行指标 <span>出声端、下发与本地完成</span></summary><div class="stats" id="taskStats"></div></details>
+            <details class="paper drawer" id="soundDrawer"><summary>出声与语速 <span>本机播放 / 手机伴听</span></summary><div id="mobileSoundBox" hidden>
+              <label class="cb"><input type="checkbox" id="mobileSound"><span>本机出声（手动开启）</span></label>
+            </div>
+            <p class="mini-note" id="mobileRoleHint" hidden>本机默认只看不播，不会抢占现场推流机的出声权；现场手机出声请使用伴听页。</p>
+            <label class="cb"><input type="checkbox" id="playVoice" checked><span>PC 本地播音</span></label>
+            <label class="cb"><input type="checkbox" id="autoSpeak" checked><span>主循环也播</span></label>
+            <button id="btnPhoneListen" class="ghost" style="width:100%">手机伴听链接</button>
+            <div id="phoneListenBox" style="display:none">
+              <input id="phoneListenUrl" readonly placeholder="手机伴听链接">
+              <div class="row" style="margin:0">
+                <button id="btnCopyListen" class="sm">复制链接</button>
+                <span class="hint" style="margin:0">链接不含密码或令牌；请在手机上登录同一账号。</span>
+              </div>
+            </div>
+            <p class="mini-note">关掉 PC 播音避免与手机重复输出；主循环开关不是本机静音。</p>
+<div class="row wrap" id="speedQuick" style="margin-top:8px">
+              <label style="flex:0 0 auto;min-width:auto">语速</label>
+              <button type="button" class="ghost sm speed-btn" data-speed="0.8">0.8×</button>
+              <button type="button" class="ghost sm speed-btn" data-speed="1">1.0×</button>
+              <button type="button" class="ghost sm speed-btn" data-speed="1.2">1.2×</button>
+              <button type="button" class="ghost sm speed-btn" data-speed="1.5">1.5×</button>
+            </div>
+            <p class="mini-note" id="speedQuickHint">修改服务端默认语速，后续合成使用新值。</p>
+</details>
+          </aside>
+        </div>
+        <section class="paper prep-tools" aria-label="备播工具"><div class="paper-heading"><div><h2>备播工具</h2><p class="mini-note">调整当前任务的播报规则，或前往话术库备稿。</p></div><button class="text-btn" data-desk-nav="scripts">管理话术</button></div><details id="taskAdvanced" class="mini">
+              <summary>任务设置：音色与播报规则</summary>
+              <div class="row wrap">
+                <label>行业<select id="taskIndustry"></select></label>
+              </div>
+              <div class="voice-pick"><label for="taskAnchorVoice">主播音色</label><select id="taskAnchorVoice"></select><button type="button" class="ghost sm" id="taskAnchorVoicePreview" disabled aria-label="试听主播音色">试听</button></div>
+              <div class="voice-pick"><label for="taskAssistantVoice">助播音色</label><select id="taskAssistantVoice"></select><button type="button" class="ghost sm" id="taskAssistantVoicePreview" disabled aria-label="试听助播音色">试听</button></div>
+              <p id="taskVoiceGuide" class="voice-guide">试听不会保存设置。请在直播伴侣未推流或已静音时试听。</p>
+              <p id="taskVoiceStatus" class="voice-status" role="status" aria-live="polite"></p>
+              <div class="row wrap">
+                <label>助播切换概率<select id="cfgSwitchProb">
+                  <option value="0">0（不切）</option>
+                  <option value="0.05">5%</option>
+                  <option value="0.1" selected>10%</option>
+                  <option value="0.2">20%</option>
+                  <option value="0.5">50%</option>
+                </select></label>
+              </div>
+              <div class="row wrap">
+                <label>同文案最小间隔
+                  <select id="cfgMinInterval">
+                    <option value="10">10 秒</option>
+                    <option value="30" selected>30 秒</option>
+                    <option value="60">60 秒</option>
+                    <option value="120">120 秒</option>
+                  </select></label>
+              </div>
+              <div class="row wrap">
+                <label>报时间隔
+                  <select id="cfgReportInterval">
+                    <option value="60">60 秒</option>
+                    <option value="300" selected>300 秒</option>
+                    <option value="600">600 秒</option>
+                    <option value="0">关闭</option>
+                  </select></label>
+              </div>
+              <div class="row wrap">
+                <label>进场欢迎冷却
+                  <select id="cfgWelcomeCooldown">
+                    <option value="0">0 秒</option>
+                    <option value="20" selected>20 秒</option>
+                    <option value="60">60 秒</option>
+                  </select></label>
+              </div>
+              <div class="row wrap">
+                <label>队列上限
+                  <select id="cfgMaxQueue">
+                    <option value="20">20</option>
+                    <option value="50" selected>50</option>
+                    <option value="100">100</option>
+                  </select></label>
+              </div>
+              <div class="row wrap">
+                <label>连续跳过上限
+                  <select id="cfgMaxSkips">
+                    <option value="0">不限</option>
+                    <option value="50">50</option>
+                    <option value="100" selected>100</option>
+                    <option value="200">200</option>
+                  </select></label>
+              </div>
+              <div class="row wrap">
+                <button class="primary" id="btnSaveTaskCfg" style="width:100%">保存到当前任务</button>
+              </div>
+              <p class="hint" id="taskCfgStatus"></p>
+              <p class="hint">留空使用默认音色。保存只影响所选任务，运行中修改将在后续播报生效。</p>
+            </details></section>
+      </div>
+    </section>
+
+    <!-- ==================================================== 话术库 -->
+    <section class="panel" id="tab-scripts">
+      <div class="page-head">
+        <div>
+          <p class="eyebrow">开播准备</p><h1 tabindex="-1">话术库</h1>
+          <p class="sub">在工作台选择本场话术库。默认只播本房专属话术，通用话术可单独选用。</p></div><div class="section-actions"><button class="primary" data-jump="scriptNew">写话术</button><button data-jump="scriptImport">导入文档</button><button class="text-btn" data-desk-nav="live">返回工作台</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>按直播间分类</h2>
+          <input type="search" id="scriptSearch" aria-label="搜索话术内容或关键词" placeholder="搜索内容或关键词">
+          <div class="tools"><button id="btnReloadScripts" class="ghost sm">刷新话术</button>
+            <details class="library-tools"><summary>更多工具</summary><div><span id="pfSummary" class="muted"></span><span id="orphanSummary" class="muted"></span>
+              <button id="btnPrefetch" class="sm">预合成音频</button><button id="btnOrphans" class="sm">清理闲置音频</button><button id="btnSeed" class="sm">导入默认话术</button></div></details>
+          </div>
+        </div>
+
+        <div id="scriptRooms" role="group" aria-label="话术分类"></div>
+        <p class="hint" id="scriptScope" role="status"></p>
+        <div class="bulkbar" id="bulkBar" hidden>
+          <span class="muted" id="bulkCount">已选 0 条</span>
+          <select id="moveTarget" aria-label="移动到哪个分类"></select>
+          <button class="sm" id="btnMove" disabled>移动</button>
+          <span class="bulkbar-sep"></span>
+          <button id="btnBulkEnable" class="sm">批量启用</button>
+          <button id="btnBulkDisable" class="sm">批量停用</button>
+          <button class="ghost sm" id="btnBulkDelete">批量删除</button>
+          <span class="bulkbar-sep"></span>
+          <select id="bulkTrigger">
+            <option value="">改触发…</option>
+            <option value="always">主循环</option>
+            <option value="opening">开场白</option>
+            <option value="keyword">关键词</option>
+            <option value="welcome">进场欢迎</option>
+            <option value="follow">关注感谢</option>
+            <option value="gift">礼物感谢</option>
+            <option value="like">点赞感谢</option>
+            <option value="report_time">报时</option>
+            <option value="order">互动口令</option>
+          </select>
+          <select id="bulkRole">
+            <option value="">改角色…</option>
+            <option value="anchor">主播</option>
+            <option value="assistant">助播</option>
+          </select>
+          <input type="number" id="bulkPriority" placeholder="改优先级…" style="width:110px">
+          <button class="ghost sm" id="btnBulkClear">清除选择</button>
+          <span class="muted" id="bulkHint"></span>
+        </div>
+
+        <div class="tbl-wrap">
+          <table class="tbl tbl-scripts">
+            <thead><tr><th style="width:34px"><input type="checkbox" id="pickAll" title="全选当前列表"></th><th>角色</th><th>触发</th><th>关键词</th><th>内容</th><th>优先级</th><th>启用</th><th></th></tr></thead>
+            <tbody id="scriptBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <details id="scriptNew" class="card">
+        <summary>新增一条话术 <span class="sum-meta">手工录一句，或给关键词/口令配应答</span></summary>
+        <div class="row wrap">
+          <select id="scRole"><option value="anchor">主播</option><option value="assistant">助播</option></select>
+          <select id="scTrigger">
+            <option value="always">主循环</option>
+            <option value="opening">开场白（启动时播一次）</option>
+            <option value="keyword">关键词</option>
+            <option value="welcome">进场欢迎</option>
+            <option value="follow">关注感谢</option>
+            <option value="gift">礼物感谢</option>
+            <option value="like">点赞感谢</option>
+            <option value="report_time">报时</option>
+            <option value="order">互动口令（观众扣 1 / 扣 2）</option>
+          </select>
+          <input id="scKeywords" placeholder="关键词，逗号分隔（关键词与互动口令都需要；口令填 1、2、3 或 扣1）">
+          <input id="scPriority" type="number" value="10" placeholder="优先级">
+          <select id="scRoom" aria-label="新增话术所属分类"></select>
+        </div>
+        <div id="scProductOptions" hidden>
+          <label>商品名称（选填） <input id="scProduct" maxlength="40" placeholder="例如 亲子房"></label>
+          <p class="hint">填写后，关键词写完整问法，如“多少钱，什么价格”。下方填写核实过的答案。每个商品可添加多条，分别回答价格、预订等问题。留空仍按普通关键词匹配。</p>
+        </div>
+        <div class="row">
+          <textarea id="scText" rows="3" placeholder="话术内容，可用 {nickname} {danmaku} {time} 变量"></textarea>
+        </div>
+        <div class="row"><button class="primary" id="btnAddScript">添加</button></div>
+      </details>
+
+      <details id="scriptImport" class="card">
+        <summary>从文档批量导入 <span class="sum-meta">txt / md / csv / xlsx / docx，单文件 ≤ 8 MB</span></summary>
+        <p class="hint" style="margin-top:var(--s2)">纯文本一行一条；表格可用「角色 / 触发 / 关键词 / 内容 / 优先级」列头。</p>
+        <div class="row wrap">
+          <input type="file" id="impFile" accept=".txt,.md,.markdown,.csv,.tsv,.json,.docx,.xlsx">
+          <select id="impRoom" aria-label="文档导入分类"></select>
+          <select id="impRole"><option value="anchor">默认主播</option><option value="assistant">默认助播</option></select>
+          <select id="impTrigger">
+            <option value="always">默认主循环</option>
+            <option value="keyword">默认关键词</option>
+            <option value="welcome">默认进场欢迎</option>
+            <option value="follow">默认关注感谢</option>
+            <option value="gift">默认礼物感谢</option>
+            <option value="like">默认点赞感谢</option>
+            <option value="report_time">默认报时</option>
+            <option value="order">默认互动口令</option>
+          </select>
+          <button class="primary" id="btnImpParse">解析预览</button>
+          <button class="ghost" id="btnImpPrune" title="用这份文档的最新解析结果替换它此前导入的全部条目：旧版拆碎的骨架行、标注行、重复片段一并清掉重建，你自己手写和别的稿子导进来的话术不动">重跑导入</button>
+        </div>
+        <div id="impSummary" class="hint"></div>
+        <div id="impBox" hidden>
+          <div class="row wrap">
+            <label class="inline"><input type="checkbox" id="impAll" checked> 全选</label>
+            <button id="btnImpCommit" class="primary">导入选中</button>
+            <button id="btnImpCancel" class="ghost">取消</button>
+          </div>
+          <div class="imp-list" id="impList"></div>
+        </div>
+        <div id="pruneBox" hidden>
+          <div class="row wrap">
+            <span id="pruneSummary" class="hint"></span>
+            <button class="primary" id="btnPruneDo">确认替换</button>
+            <button class="ghost" id="btnPruneCancel">取消</button>
+          </div>
+          <div class="imp-list" id="pruneList"></div>
+        </div>
+      </details>
+    </section>
+
+    <!-- ==================================================== 直播间 -->
+    <section class="panel" id="tab-rooms">
+      <div class="page-head">
+        <div>
+          <p class="eyebrow">开播准备</p><h1 tabindex="-1">直播间</h1>
+          <p class="sub">给直播间起个好记的名字。工作台、新建任务和话术库都会优先显示你的备注。</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>添加直播间</h2><button class="text-btn" data-desk-nav="live">返回工作台</button></div>
+        <div class="row room-entry">
+          <input aria-label="直播间链接或房号" id="roomUrl" placeholder="授权来源的房间标识，或支持的公开直播间长链接">
+          <input aria-label="我的备注（选填）" id="roomRemark" maxlength="32" placeholder="备注（选填），如酒店主号">
+          <button class="primary" id="btnAddRoom">添加</button>
+        </div>
+        <p class="hint">也可直接填直播间号。备注仅当前账号可见，最多 32 个字，不会修改平台标题。</p>
+        <div class="tbl-wrap">
+          <table class="tbl room-list">
+            <thead><tr><th>我的备注</th><th>直播间号</th><th>平台标题</th><th>分享链接</th><th>操作</th></tr></thead>
+            <tbody id="roomBody"></tbody>
+          </table>
+        </div>
+        <dialog id="deleteRoomBox" class="new-task-dialog" aria-labelledby="deleteRoomTitle" aria-describedby="deleteRoomName deleteRoomHint">
+          <h2 id="deleteRoomTitle">删除直播间？</h2>
+          <p id="deleteRoomName"></p>
+          <p id="deleteRoomHint" class="new-task-intro">将从 Liora 删除这个直播间的登记和备注，不影响抖音直播间或通用话术。有任务、专属话术、导入记录或弹幕的直播间无法删除。</p>
+          <p id="deleteRoomError" class="task-form-error" role="alert" hidden></p>
+          <div class="task-dialog-actions">
+            <button id="cancelDeleteRoom" class="ghost" type="button" autofocus>取消</button>
+            <button id="confirmDeleteRoom" type="button">确认删除</button>
+          </div>
+        </dialog>
+      </div>
+    </section>
+
+    <!-- ==================================================== 记录与质量 -->
+    <section class="panel" id="tab-logs">
+      <div class="page-head">
+        <div>
+          <p class="eyebrow">记录</p><h1 tabindex="-1">场后复盘</h1>
+          <p class="task-ref" id="reviewTarget">尚未选择任务</p><p class="sub">先看未答问题和播报记录，再排查掉线与播放异常。数据不代表观众实际听到。</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>播报质量</h2>
+          <div class="tools">
+            <select id="metricsWindow">
+              <option value="30">近 30 分钟</option>
+              <option value="60" selected>近 1 小时</option>
+              <option value="180">近 3 小时</option>
+              <option value="720">近 12 小时</option>
+              <option value="0">全部</option>
+            </select>
+            <button id="btnReloadMetrics" class="ghost sm">刷新</button>
+          </div>
+        </div>
+        <p class="hint" style="margin-top:0">口径：只统计到「客户端本地播完」，不代表推流采集或观众听到。延迟是下发到回报的间隔。数据来自已落库的播报记录。</p>
+        <div class="stats" id="metricsStats"></div>
+        <div class="row wrap" id="metricsWarn" style="display:none">
+          <span class="pill" id="metricsWarnText"></span>
+        </div>
+        <div class="table-split">
+          <div>
+            <h3>按触发方式</h3>
+            <table class="tbl tbl-metrics">
+              <thead><tr><th>触发</th><th>下发</th><th>本地完成</th><th>完成率</th></tr></thead>
+              <tbody id="metricsTriggerBody"></tbody>
+            </table>
+          </div>
+          <div>
+            <h3>按小时（UTC）</h3>
+            <table class="tbl tbl-metrics">
+              <thead><tr><th>小时</th><th>下发</th><th>本地完成</th><th>完成率</th></tr></thead>
+              <tbody id="metricsHourBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>未答问题汇总</h2>
+          <div class="tools">
+            <select id="unansSession"></select>
+            <button id="btnReloadUnans" class="ghost sm">刷新</button>
+            <button id="btnDownloadUnans" class="ghost sm" style="display:none">下载报告</button>
+          </div>
+        </div>
+        <p class="hint" style="margin-top:0">口径与「宁可落空也不乱答」一致：这一场里没命中话术库、最终只能回兜底话术的问题都算没答出来。每行给出出现次数和首次出现时间，原始问法可直接照着补进话术库。一场直播从开播（连接直播间收弹幕）算起，到下播为止。</p>
+        <div class="stats" id="unansStats"></div>
+        <table class="tbl tbl-unans">
+          <thead><tr><th>#</th><th>出现</th><th>首次出现</th><th>原因</th><th>原始问法</th></tr></thead>
+          <tbody id="unansBody"></tbody>
+        </table>
+        <p class="hint" id="unansHint" style="display:none"></p>
+      </div>
+
+      <div class="split-2">
+        <div class="card">
+          <div class="card-head">
+            <h2>播报记录</h2>
+            <div class="tools"><button id="btnReloadLogs" class="ghost sm">刷新</button></div>
+          </div>
+          <table class="tbl tbl-log">
+            <thead><tr><th>时间</th><th>角色</th><th>触发</th><th>内容</th><th>已播</th></tr></thead>
+            <tbody id="logBody"></tbody>
+          </table>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>弹幕记录</h2></div>
+          <table class="tbl tbl-dm">
+            <thead><tr><th>时间</th><th>类型</th><th>昵称</th><th>内容</th></tr></thead>
+            <tbody id="dmBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>客户端异常</h2>
+          <div class="tools">
+            <select id="errWindow">
+              <option value="6">近 6 小时</option>
+              <option value="24" selected>近 24 小时</option>
+              <option value="72">近 3 天</option>
+              <option value="720">近 30 天</option>
+            </select>
+            <button id="btnReloadErrors" class="ghost sm">刷新</button>
+          </div>
+        </div>
+        <p class="hint" style="margin-top:0">浏览器端自己报上来的错误：合成/播放失败（已停用系统朗读兜底，失败即显性报错，不冒充播完）、WebSocket 断开、本地完成回报失败。同类错误 10 分钟内合并计数。这里只反映「客户端发生了什么」，不代表观众侧情况。</p>
+        <div class="stats" id="errStats"></div>
+        <table class="tbl">
+          <thead><tr><th>最近发生</th><th>类型</th><th>来源</th><th>次数</th><th>消息</th></tr></thead>
+          <tbody id="errBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ==================================================== 设置 -->
+    <section class="panel" id="tab-settings">
+      <div class="page-head">
+        <div>
+          <p class="eyebrow">账号与偏好</p><h1 tabindex="-1">设置</h1>
+          <p class="sub">先选择播报音色和本机输出。调整服务端参数会影响其他设备，请先核对范围。</p>
+        </div>
+      </div>
+
+      <details id="releaseNotesPanel" class="card">
+        <summary id="releaseNotesTitle">版本更新说明 <span class="sum-meta">查看每个版本具体改了什么</span></summary>
+        <p class="hint">这里列出此服务器已发布的客户端版本和配套改动，不会安装更新或影响正在播报的任务。</p>
+        <div role="status" aria-live="polite" id="releaseNotesStatus"></div>
+        <div id="releaseNotesList"></div>
+        <button type="button" id="retryReleaseNotes" class="ghost sm">刷新说明</button>
+      </details>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>默认播报音色</h2>
+          <div class="tools">
+            <button id="btnTtsPreview" class="ghost sm">试听这句</button>
+            <button id="btnApplyVoice" class="primary sm">应用到服务端</button>
+          </div>
+        </div>
+        <div class="row">
+          <label class="field-limit" style="flex:1;margin:0">音色<select id="ttsVoice"></select></label>
+        </div>
+        <p class="hint" id="ttsVoiceHint">加载中…</p>
+        <div class="row wrap">
+          <label style="flex:1;min-width:200px">语气指令（影响自然度）
+            <input id="ttsInstruction" maxlength="100" placeholder="例如：请用自然亲切的语气说，语速稍快，像跟朋友聊天">
+          </label>
+        </div>
+        <p class="mini-note" id="ttsInstructionHint">复刻音色的自然度主要靠这句指令拉起：写明语种、语气、语速和场景，比只换音色效果明显。留空则按参考音频的默认语气念。</p>
+        <audio id="ttsPreviewAudio" controls style="display:none;width:100%"></audio>
+        <p class="hint" id="ttsPreviewMsg"></p>
+        <details class="mini">
+          <summary>语音参数微调（语速 / 音量 / 音调 / 齿音 / 开头裁切）</summary>
+          <div class="row wrap">
+            <label>语速<input id="ttsSpeed" type="number" step="0.05" min="0.5" max="2" placeholder="1.0"></label>
+            <label>音量<input id="ttsVolume" type="number" step="0.05" min="0" max="2" placeholder="1.0"></label>
+            <label>音调<input id="ttsPitch" type="number" step="0.05" min="0.5" max="2" placeholder="1.0"></label>
+            <label>齿音抑制<select id="ttsDeessGain">
+              <option value="">服务端默认</option>
+              <option value="0">关闭（原声）</option>
+              <option value="-4">轻（-4dB）</option>
+              <option value="-6">中（-6dB，推荐）</option>
+              <option value="-9">强（-9dB）</option>
+              <option value="-12">最强（-12dB，可能发闷）</option>
+            </select></label>
+            <label>开头气声裁切<select id="ttsLeadTrim">
+              <option value="">服务端默认（-32dB）</option>
+              <option value="0">关闭（保留前导）</option>
+              <option value="-45">轻（-45dB）</option>
+              <option value="-38">中（-38dB）</option>
+              <option value="-32">推荐（-32dB）</option>
+              <option value="-26">强（-26dB，可能吃掉起音）</option>
+            </select></label>
+          </div>
+          <p class="hint">留空表示回到服务端默认。1.0 为原速／原音量／原调，范围 0.5–2.0。</p>
+          <p class="hint">齿音抑制压的是 6–10kHz 那段“嘶/滋”。压太轻还是刺耳，压太重人声会发闷——建议先「试听这句」对比，确定后点「应用」。</p>
+          <p class="hint">开头气声裁切解决的是「播报一开始就有滋」：合成音频说话前自带一段吸气声（实测每条都有），手机回采后观众听到的第一声就是它。裁掉它比压齿音有效得多，关掉则完全保留原声。</p>
+        </details>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>播报输出设备</h2>
+          <div class="tools">
+            <button id="btnSinkApply" class="primary sm">应用</button>
+            <button id="btnSinkRescan" class="ghost sm">重新扫描</button>
+          </div>
+        </div>
+        <div class="row">
+          <label class="field-limit" style="flex:1;margin:0">输出到<select id="audioSink"></select></label>
+        </div>
+        <p class="hint" id="audioSinkHint" style="margin-top:0">加载中…</p>
+        <section class="pc-route-panel" aria-labelledby="pcRouteHeading">
+          <h3 id="pcRouteHeading" tabindex="-1">AI 与真人分开采集</h3>
+          <p>只让 Liora 的声音走 AI 那一路，真人麦克风留给直播伴侣。不会更改 Windows 或直播伴侣的设置。</p>
+          <div class="row wrap">
+            <button type="button" id="btnRouteAuto" class="primary sm">自动配置本机输出</button>
+            <button type="button" id="btnRouteApp" class="ghost sm">按应用采集</button>
+            <button type="button" id="btnRoutePicker" class="ghost sm">选择专用输出</button>
+          </div>
+          <p id="pcRouteStatus" class="hint" role="status">还未配置。</p>
+          <p id="pcRouteNext" class="hint"></p>
+          <div class="row wrap">
+            <button type="button" id="btnRoutePaired" class="ghost sm" hidden>我已分开验证两路电平</button>
+            <button type="button" id="btnRouteOff" class="ghost sm" hidden>退出分路，恢复原输出</button>
+          </div>
+        </section>
+        <details class="note">
+          <summary>网页有声，为什么直播间可能没声？</summary>
+          <p>这里选择的是浏览器的本地输出，不会自动传给直播伴侣。推流在同一电脑时，核对直播伴侣采集的应用或系统音频来源与这里一致；推流在另一台设备时，需要该设备支持的音频输入通道。请看混音器电平，再用另机戴耳机听直播；不建议用外放对麦克风回采。</p>
+        </details>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>音色克隆</h2>
+          <span id="cloneStatusBadge" class="hint" style="margin:0">—</span>
+        </div>
+        <p class="hint" id="cloneAdapterHint">音色属于当前账号。请先在自建服务端配置已获授权的音色克隆供应商；未接入时不会生成真实声音。</p>
+        <div class="row wrap">
+          <label style="flex:0 1 240px;min-width:180px">名称<input id="cloneName" type="text" maxlength="40" placeholder="例如：主播小美"></label>
+          <label style="flex:1 1 300px;min-width:220px">参考音频<input id="cloneFile" type="file" accept=".wav,.mp3,.m4a,.mp4,audio/*"></label>
+          <button id="btnClone" class="primary" style="margin-bottom:var(--s3)">创建克隆</button>
+        </div>
+        <div class="row wrap">
+          <label>已克隆音色<select id="cloneList"></select></label>
+          <button id="btnCloneRefresh" class="ghost">刷新状态</button>
+          <button id="btnCloneDelete" class="ghost">删除</button>
+        </div>
+        <label class="cb"><input id="cloneConsent" type="checkbox"><span>我拥有此声音或已获得声音权利人授权，同意将这段录音交给已配置的语音服务处理。</span></label>
+        <details class="note">
+          <summary>录音要求与状态说明</summary>
+          <p class="hint">建议 10–20 秒清晰人声（WAV/MP3/M4A，≥16kHz，≤8MB，≤60 秒）。审核通过才可用于任务；账号和模型权限以所选供应商为准。</p>
+        </details>
+        <p class="hint" id="cloneMsg"></p>
+      </div>
+
+      <details class="card" id="llmAdmin" hidden>
+        <summary>模型接入（管理员） <span class="sum-meta">自建服务端按需配置</span></summary>
+        <div class="row wrap">
+          <label>服务商<select id="llmProvider">
+            <option value="mock">演示（mock，不花钱）</option>
+            <option value="openai-compatible">OpenAI 兼容接口（DeepSeek 等）</option>
+          </select></label>
+          <label>模型<input id="llmModel" type="text" placeholder="如 deepseek-flash"></label>
+          <label>超时(秒)<input id="llmTimeout" type="number" min="1" max="120" step="1" placeholder="12"></label>
+        </div>
+        <div class="row wrap">
+          <label style="flex:1;min-width:280px">接口地址<input id="llmBaseUrl" type="text" placeholder="填写已授权的兼容服务端地址"></label>
+        </div>
+        <p class="hint" id="llmStatus">加载中…</p>
+        <p class="hint">供应商密钥只在服务端配置（LLM_API_KEY），不能在网页查看或修改。公开网页不会为你选择或购买模型；输入的资料将由你配置并授权的服务商处理。</p>
+        <div class="row wrap">
+          <button id="btnLlmSave" class="primary">保存</button>
+          <button id="btnLlmTest" class="ghost">测试连通</button>
+        </div>
+        <p class="hint" id="llmMsg"></p>
+      </details>
+
+      <div class="split-2">
+        <details class="card">
+          <summary>服务端配置 <span class="sum-meta">只读，排查用</span></summary>
+          <pre id="cfgBox" class="pre"></pre>
+        </details>
+        <div class="card">
+          <div class="card-head"><h2>修改密码</h2></div>
+          <div class="row wrap">
+            <input id="oldPwd" type="password" placeholder="原密码">
+            <input id="newPwd" type="password" placeholder="新密码（≥6 位）">
+            <button id="btnPwd">修改</button>
+          </div>
+          <p class="hint" id="pwdMsg"></p>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+<script src="/api/v1/console/audio-route.js?v=1"></script>
+<script src="/api/v1/console/app.js?v=0.4.7-selfhost-1"></script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- 应用内更新下载的安装包：只暴露 files/update 这一个子目录 -->
+    <files-path
+        name="update"
+        path="update/" />
+</paths>

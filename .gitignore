@@ -22,3 +22,26 @@ local.properties
 *.docx
 *.xlsx
 .DS_Store
+# Sample templates may be committed; actual environment and all runtime data may not.
+!.env.example
+/server/data/
+/data/
+*.key
+*.p12
+*.pfx
+*.crt
+*.cer
+*.der
+*.release
+*.db-*
+*.sqlite-*
+*.zip
+*.tar*
+*.wav
+*.mp3
+*.m4a
+*.mp4
+.gradle-home/
+.playwright/
+test-results/
+artifacts/

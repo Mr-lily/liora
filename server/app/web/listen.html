@@ -1,0 +1,608 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#0f1420">
+<title>Liora · 手机伴听</title>
+<style>
+  *{box-sizing:border-box}
+  body{font-family:system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;background:#0f1420;color:#e6ebf5;margin:0;padding:16px;line-height:1.5}
+  h1{font-size:19px;margin:0 0 4px}
+  .sub{color:#9aa6bb;font-size:13px;margin-bottom:16px}
+  .card{background:#161d2c;border:1px solid #263049;border-radius:14px;padding:16px;margin-bottom:14px}
+  .row{display:flex;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap}
+  input,select{flex:1;min-width:120px;background:#0e1420;color:#e6ebf5;border:1px solid #2b3752;border-radius:9px;padding:11px;font-size:15px}
+  button{background:#2a3550;color:#e6ebf5;border:0;border-radius:9px;padding:11px 16px;font-size:15px;cursor:pointer}
+  button.primary{background:#2f6bff}
+  button.big{width:100%;padding:16px;font-size:17px;font-weight:700;background:#2f6bff}
+  button:disabled{opacity:.5;cursor:default}
+  .pill{display:inline-block;padding:3px 10px;border-radius:999px;background:#2a3550;color:#9aa6bb;font-size:12px}
+  .pill.on{background:#1d6b43;color:#7ff0b0}
+  .pill.err{background:#6b1d2a;color:#ffb3c0}
+  #status{font-size:15px;font-weight:600;min-height:22px}
+  #feed{max-height:46vh;overflow-y:auto;font-size:14px}
+  .item{padding:9px 0;border-bottom:1px solid #263049}
+  .item .meta{color:#7fb0ff;font-size:12px;margin-bottom:3px}
+  .item .txt{color:#e6ebf5}
+  .item.err .meta{color:#ff8f9c}
+  .hint{color:#9aa6bb;font-size:12px;margin-top:8px}
+  code{background:#1b2232;padding:2px 6px;border-radius:5px;font-size:12px;word-break:break-all}
+  .warn{background:#3a2a12;border:1px solid #6b4d1d;border-radius:9px;padding:10px 12px;color:#ffd591;font-size:13px;margin-bottom:14px}
+  a{color:#7fb0ff}
+</style>
+</head>
+<body>
+  <h1>Liora · 手机伴听</h1>
+  <div class="sub">本页只提供手机本地播音。外放能否被直播采集、观众能否听到，必须用独立观众设备实测；后台、锁屏和回声消除可能中断或削弱声音。</div>
+
+  <div class="warn">请先用较低音量试听，按需调整；首次进入必须点一次「开始伴听」以解锁浏览器音频播放。直播期间保持本页在前台、屏幕常亮。</div>
+
+  <div class="card" id="setupCard">
+    <div class="row">
+      <input id="tidInput" type="number" inputmode="numeric" placeholder="任务 ID，如 3">
+    </div>
+    <div class="row">
+      <span class="hint">请使用自己的设备登录同一账号，链接不携带登录凭据。</span>
+    </div>
+    <div class="row">
+      <select id="sinkSelect"></select>
+    </div>
+    <div class="hint">输出设备一般保持默认。插了耳机却仍从扬声器出声时，在这里选耳机。</div>
+    <div class="row" id="loginRow" style="display:none">
+      <input id="phoneInput" type="tel" inputmode="tel" placeholder="手机号">
+      <input id="passInput" type="password" placeholder="账号密码">
+      <button id="btnLogin">登录</button>
+    </div>
+    <button class="big" id="btnStart">开始伴听</button>
+    <div class="hint">也可以由电脑控制台的「手机伴听」按钮生成带参数的链接，在手机上登录同一账号，然后点「开始伴听」。</div>
+  </div>
+
+  <div class="card" id="liveCard" style="display:none">
+    <div class="row" style="justify-content:space-between">
+      <span id="status">未连接</span>
+      <span class="pill" id="wsPill">未连接</span>
+    </div>
+    <div class="row">
+      <button id="btnStop">断开</button>
+      <button id="btnWake">保持亮屏</button>
+    </div>
+    <div id="feed"></div>
+  </div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const API = '/api/v1';
+  let token = '';
+  let tid = 0;
+  let ws = null;
+  let wsRetry = 0;
+  let wsTimer = null;
+  let wakeLock = null;
+  let queue = [];
+  let playing = false;
+  let audioEl = null;
+  let unlocked = false;
+  let listening = false;
+  let connectionGen = 0;
+  let playbackGen = 0;
+  let activePlayback = null;
+
+  function qs(name) {
+    const m = new RegExp('(?:^|\\?|&)' + name + '=([^&]*)').exec(location.search);
+    return m ? decodeURIComponent(m[1]) : '';
+  }
+
+  // 仅迁移后端本地音频；CDN（即使路径同为 /static/audio）保持原地址。
+  function normUrl(u) {
+    try {
+      const x = new URL(u, location.origin);
+      const local = x.origin === location.origin || /^(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])$/.test(x.hostname);
+      if (local && x.pathname.startsWith('/static/audio/')) return location.origin + x.pathname + x.search + x.hash;
+      return x.href;
+    } catch (e) { return u; }
+  }
+
+  function setStatus(text, cls) {
+    const el = $('status');
+    el.textContent = text;
+    el.className = cls || '';
+  }
+
+  // 异常上报：伴听页跑在另一台设备上，出错时人不在电脑前，只能靠上报。
+  // 60 秒同类只报一次、整页最多 40 条，避免把服务端刷满。
+  const errReported = new Map();
+  let errBudget = 40;
+  function reportClientError(kind, message, detail, cmdId) {
+    if (!token || !tid || errBudget <= 0) return;
+    const key = kind + '|' + message + (kind === 'report' && cmdId ? '|' + cmdId : '');
+    const now = Date.now();
+    if (now - (errReported.get(key) || 0) < 60000) return;
+    errReported.set(key, now);
+    errBudget--;
+    fetch(API + '/live/tasks/' + tid + '/client-error', {
+      method: 'POST',
+      headers: Object.assign({ 'Content-Type': 'application/json' }, token ? { Authorization: 'Bearer ' + token } : {}),
+      body: JSON.stringify({
+        kind: kind,
+        message: String(message || '').slice(0, 500),
+        detail: String(detail || '').slice(0, 2000),
+        source: 'listen',
+        cmd_id: cmdId || ''
+      })
+    }).catch(() => {});
+  }  function pill(text, cls) {
+    const el = $('wsPill');
+    el.textContent = text;
+    el.className = 'pill' + (cls ? ' ' + cls : '');
+  }
+  function pushFeed(meta, text, isErr) {
+    const d = document.createElement('div');
+    d.className = 'item' + (isErr ? ' err' : '');
+    const m = document.createElement('div');
+    m.className = 'meta';
+    m.textContent = meta;
+    const t = document.createElement('div');
+    t.className = 'txt';
+    t.textContent = text;
+    d.appendChild(m); d.appendChild(t);
+    const feed = $('feed');
+    feed.insertBefore(d, feed.firstChild);
+    while (feed.children.length > 60) feed.removeChild(feed.lastChild);
+  }
+
+  // 用一次静音播放解锁浏览器自动播放策略（必须由用户手势触发）
+  function unlockAudio() {
+    if (unlocked) return Promise.resolve();
+    return new Promise((resolve) => {
+      try {
+        const a = new Audio();
+        a.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=';
+        a.volume = 0;
+        applySink(a);
+        a.play().then(() => { unlocked = true; resolve(); }).catch(() => { unlocked = true; resolve(); });
+      } catch (e) { unlocked = true; resolve(); }
+    });
+  }
+
+  async function synth(text, voiceId, ctx) {
+    const voiceQuery = voiceId == null ? '' : '&voice_id=' + encodeURIComponent(voiceId);
+    const res = await fetch(API + '/audio/synthesize?text=' + encodeURIComponent(text) + voiceQuery, {
+      method: 'POST', signal: ctx.controller.signal,
+      headers: token ? { Authorization: 'Bearer ' + token } : {}
+    });
+    if (!res.ok) {
+      reportClientError('synth', '合成失败 HTTP ' + res.status, text.slice(0, 200));
+      throw new Error('合成失败 ' + res.status);
+    }
+    const j = await res.json();
+    if (!ctx.valid() || ctx.controller.signal.aborted) throw new Error('已取消');
+    if (!j.url) throw new Error('合成返回空地址');
+    return normUrl(j.url);
+  }
+
+  // 延迟口径：从收到指令入队到本机播完的毫秒数，供服务端 /playback/metrics 统计。
+  // 超过 10 分钟视为无效样本（休眠唤醒、时钟跳变），报 0 而不是污染分位数。
+  const MAX_LATENCY_MS = 600000;
+  function elapsedMs(startedAt) {
+    if (typeof startedAt !== 'number' || !isFinite(startedAt)) return 0;
+    const delta = Math.round(Date.now() - startedAt);
+    if (delta <= 0 || delta > MAX_LATENCY_MS) return 0;
+    return delta;
+  }
+
+  function reportPlayed(cmdId, taskId, startedAt) {
+    if (!cmdId || !taskId) return;
+    const latency = elapsedMs(startedAt);
+    fetch(API + '/live/tasks/' + taskId + '/played?cmd_id=' + encodeURIComponent(cmdId) + '&latency_ms=' + latency, {
+      method: 'POST', headers: token ? { Authorization: 'Bearer ' + token } : {}
+    }).catch((e) => {
+      reportClientError('report', '本地完成回报失败：' + (e && e.message || '未知错误'), '', cmdId);
+    });
+  }
+
+  // 一条拥有一个完成出口，fallback 不提前释放队列；取消同时释放 await。
+  function playOne(item) {
+    return new Promise((resolve) => {
+      const gen = playbackGen;
+      let finished = false;
+      let localStartReported = false;
+      const identityAtStart = token;
+      let phase = 'synth';
+      let guard = null;
+      let a = null;
+      const ctx = { controller: new AbortController(), valid: () => !finished && gen === playbackGen };
+      // stop 默认硬停（pause + 清 src）。传 smooth=true 时先淡出再停，并返回 Promise：
+      // 被丢弃/被抢占的句子如果直接 pause，扬声器会在非零电平上瞬间切断，
+      // 波形出现台阶，听感就是「滋滋/噼啪」的电流噪声。淡出 45ms 归零后再停，没有台阶。
+      const cleanAudio = (smooth) => {
+        clearTimeout(guard); guard = null;
+        if (!a) { if (audioEl === a) audioEl = null; return null; }
+        a.onended = a.onerror = a.onplaying = a.ontimeupdate = null;
+        a.onpause = a.onwaiting = a.onseeking = null;
+        if (audioEl === a) audioEl = null;
+        if (!smooth || a.paused || !(a.currentTime > 0)) {
+          try { a.pause(); a.src = ''; } catch (e) {}
+          return null;
+        }
+        return new Promise((release) => {
+          // 用固定步数而不是时间差来淡出：手机浏览器在省电模式下会把 Date.now()
+          // 的精度降到秒级，按时间算会让淡出时长失控。
+          const base = a.volume;
+          let left = 8;
+          const step = () => {
+            left -= 1;
+            try { a.volume = base * (left / 8); } catch (e) {}
+            if (left > 0) { setTimeout(step, 6); return; }
+            try { a.pause(); a.src = ''; } catch (e) {}
+            release();
+          };
+          step();
+        });
+      };
+      const done = (ok) => {
+        if (finished) return;
+        const valid = ctx.valid();
+        finished = true;
+        ctx.controller.abort();
+        // 非正常结束（跳过、被抢占、超时）一律淡出收尾，避免硬切产生爆音。
+        const fading = cleanAudio(!ok);
+        const settle = () => {
+          if (activePlayback === ctx) activePlayback = null;
+          if (ok && valid) reportPlayed(item.cmdId, item.taskId, item.at);
+          resolve();
+        };
+        if (fading) fading.then(settle); else settle();
+      };
+      ctx.cancel = () => done(false);
+      activePlayback = ctx;
+      // 与控制台一致：不再用系统 speechSynthesis 兜底。系统 TTS 音色不同、
+      // 走默认输出不受 setSinkId 控制，混进回采就是杂声，还会冒充播放完成。
+      // 未出声最多重试一次（强制重新合成），仍失败就显性报错并放弃本句。
+      let retried = false;
+      let handlingFailure = false;
+      let audioUrl = item.audioUrl;
+      const fail = (where, err) => {
+        reportClientError('playback', '播报失败（' + where + '），已停用系统朗读兜底：' + ((err && err.message) || '未知错误'), item.text.slice(0, 200), item.cmdId);
+        pushFeed('播报失败', '本句未播出：' + item.text.slice(0, 18), true);
+        done(false);
+      };
+      // 原生 onerror 与 play().catch 可能同一次失败都触发，必须只处理一次，
+      // 否则第二次会落到重试新建的 audio 上被误判为「再次失败」。
+      const failOrRetry = (err) => {
+        if (!ctx.valid() || phase !== 'audio' || handlingFailure) return;
+        handlingFailure = true;
+        // 已经出声后失败：不重读全文，直接显性失败。
+        if (retried || (a && a.currentTime > 0)) { fail('播放', err || (a && a.error) || new Error('audio error')); return; }
+        retried = true;
+        audioUrl = null;   // 预合成 URL 若本身损坏，重放同一个地址没有意义
+        reportClientError('playback', '音频播放失败，重试一次（未出声，重新合成）', item.text.slice(0, 200), item.cmdId);
+        phase = 'synth';
+        cleanAudio();
+        startAudio().catch((e) => fail('重试', e));
+      };
+      const startAudio = async () => {
+        clearTimeout(guard); guard = null;
+        handlingFailure = false;
+        guard = setTimeout(() => { ctx.controller.abort(); fail('合成超时', new Error('synth timeout')); }, 20000);
+        let url = audioUrl;
+        if (url && item.audioRevision) {
+          // Settings may have changed on a different device while this line was waiting.
+          // This check never synthesizes or bills. Unversioned older servers retain their prepared URL.
+          let rev = '';
+          try {
+            const r = await fetch(API + '/tts/revision', {cache: 'no-store', signal: ctx.controller.signal,
+              headers: token ? {Authorization: 'Bearer ' + token} : {}});
+            if (r.ok) rev = (await r.json()).tts_revision;
+          } catch (_) {}
+          if (!ctx.valid() || ctx.controller.signal.aborted) return;
+          if (rev !== item.audioRevision) url = null;
+        }
+        // No text+voice URL alias: /synthesize already has a settings-aware, shared cache.
+        if (!url) url = await synth(item.text, item.voiceId, ctx);
+        if (!ctx.valid() || phase !== 'synth') return;
+        clearTimeout(guard);
+        phase = 'audio';
+        a = new Audio(normUrl(url)); audioEl = a;
+        await applySink(a);
+        if (!ctx.valid() || phase !== 'audio') return;
+        guard = setTimeout(() => { if (ctx.valid() && phase === 'audio') fail('播放超时', new Error('audio timeout')); }, Math.max(20000, item.text.length * 500 + 12000));
+        const node = a;
+        const current = () => ctx.valid() && phase === 'audio' && a === node;
+        if (item.trackStart && item.cmdId && item.taskId) {
+          let playingAt = null;
+          node.onplaying = () => { if (current()) playingAt = node.currentTime; };
+          node.onpause = node.onwaiting = node.onseeking = () => { playingAt = null; };
+          node.ontimeupdate = () => {
+            if (localStartReported || !current() || token !== identityAtStart ||
+                !Number.isFinite(playingAt) || !Number.isFinite(node.currentTime) ||
+                node.paused || node.seeking || node.muted || node.volume === 0 || node.currentTime <= playingAt) return;
+            localStartReported = true; // one per command even after audio retry
+            const ms = elapsedMs(item.at);
+            // Best-effort telemetry. Playback never waits; old servers may lack this route.
+            fetch(API + '/live/tasks/' + item.taskId + '/first-frame?cmd_id=' + encodeURIComponent(item.cmdId) +
+              '&latency_ms=' + ms + '&client_source=web_monitor',
+              {method: 'POST', headers: token ? {Authorization: 'Bearer ' + token} : {}}).catch(() => {});
+          };
+        }
+        node.onended = () => { if (current()) done(true); };
+        node.onerror = () => { if (current()) failOrRetry(node.error || new Error('audio error')); };
+        Promise.resolve(node.play()).catch((e) => { if (current()) failOrRetry(e); });
+      };
+      startAudio().catch((e) => {
+        if (!ctx.valid()) return;
+        if (retried || handlingFailure) { fail('合成', e); return; }
+        handlingFailure = true;
+        retried = true;
+        audioUrl = null;
+        reportClientError('synth', '合成失败，重试一次', item.text.slice(0, 200), item.cmdId);
+        phase = 'synth';
+        startAudio().catch((e2) => fail('重试', e2));
+      });
+    });
+  }
+
+  function cancelPlayback() {
+    playbackGen++;
+    queue.length = 0;
+    if (activePlayback) activePlayback.cancel();
+    playing = false;
+  }
+
+  // 队列上限与「过旧即丢」的口径必须和控制台一致（控制台是 6 条 / 45 秒），
+  // 原来这里是 12 条且不过期，弹幕一密就积压十几句、播到的是几十秒前的回应。
+  const QUEUE_MAX = 6;
+  const STALE_MS = 45000;
+  let lastStartedAt = 0;
+
+  // -------- 播报输出设备 --------
+  // 手机上通常只有一个听筒/扬声器，这个选择留给「插了耳机却从扬声器出」的情况；
+  // PC 上则靠它把播报与系统提示音分到不同发声设备（见控制台的「播报输出设备」）。
+  const SINK_KEY = 'ailive_sink_id';
+  let sinkId = '';
+  try { sinkId = localStorage.getItem(SINK_KEY) || ''; } catch (e) { sinkId = ''; }
+  function sinkSupported() {
+    return typeof HTMLMediaElement !== 'undefined' && 'setSinkId' in HTMLMediaElement.prototype;
+  }
+  // 在 play() 之前切，否则开头几十毫秒会从默认设备漏出去；
+  // 切失败只记一条客户端异常，继续用默认设备播——选错设备不该让播报失败。
+  function applySink(el) {
+    if (!el || !sinkId || !sinkSupported()) return Promise.resolve();
+    try {
+      return Promise.resolve(el.setSinkId(sinkId)).catch((e) => {
+        reportClientError('playback', '输出设备切换失败：' + ((e && e.message) || '未知错误'), sinkId);
+      });
+    } catch (e) {
+      reportClientError('playback', '输出设备切换异常：' + ((e && e.message) || '未知错误'), sinkId);
+      return Promise.resolve();
+    }
+  }
+  async function loadSinks() {
+    const sel = $('sinkSelect');
+    if (!sel) return;
+    if (!sinkSupported()) {
+      sel.innerHTML = '<option value="">当前浏览器不支持指定输出设备</option>';
+      sel.disabled = true;
+      return;
+    }
+    let outs = [];
+    try {
+      outs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audiooutput');
+    } catch (e) { return; }
+    sel.innerHTML = '<option value="">系统默认输出</option>' + outs.map((d, i) =>
+      `<option value="${d.deviceId}">${(d.label || ('输出设备 ' + (i + 1))).replace(/[<>&"]/g, '')}</option>`).join('');
+    sel.value = sinkId;
+  }
+  if (sinkSupported()) {
+    navigator.mediaDevices.addEventListener('devicechange', () => { loadSinks(); });
+  }
+
+  async function drain() {
+    if (playing) return;
+    const gen = playbackGen;
+    playing = true;
+    setStatus('正在播报…', '');
+    while (gen === playbackGen && queue.length) {
+      const item = queue.shift();
+      // 排队太久的话已经过时，再播出去是答非所问；丢弃时记一条，
+      // 但不做「播一半切断」，避免制造额外的爆音。
+      if (!item.piece && item.at && Date.now() - item.at > STALE_MS) {
+        noteNotPlayed(item, 'queue_expired');
+        continue;
+      }
+      lastStartedAt = Date.now();
+      await playOne(item);
+    }
+    if (gen !== playbackGen) return;
+    playing = false;
+    setStatus(listening ? '等待播报（本地完成不代表观众收到）' : '已断开', '');
+  }
+
+  function noteNotPlayed(item, reason) {
+    const what = item.purpose === 'reply' ? '回答' : item.purpose === 'manual' ? '人工插播' : item.piece ? '分句' : '普通播报';
+    const message = what + (reason === 'queue_expired' ? '已过期' : '未能排入待播队列') + '，未在本机播放。';
+    pushFeed('未播', message, true);
+    reportClientError('report', message, reason, item.cmdId);
+  }
+
+  // Never interrupt the current sentence. Pieces and protected answers have separate bounds.
+  const MAX_PIECES = 32;
+  function enqueue(text, cmdId, audioUrl, voiceId, taskId, piece, purpose = '', trackStart = false, audioRevision = '') {
+    if (!text) return;
+    const item = {text, cmdId, audioUrl, voiceId, taskId: taskId || tid, at: Date.now(), piece: !!piece, purpose, trackStart, audioRevision};
+    const protectedLine = q => q.purpose === 'reply' || q.purpose === 'manual';
+    for (let i = queue.length - 1; i >= 0; i--) {
+      const q = queue[i];
+      if (!q.piece && item.at - q.at > STALE_MS) {
+        queue.splice(i, 1); noteNotPlayed(q, 'queue_expired');
+      } else if (!piece && playing && item.at - lastStartedAt < 1200 && !q.piece && !protectedLine(q)) {
+        queue.splice(i, 1); // only redundant narration collapses
+      }
+    }
+    if (piece) {
+      if (queue.filter(q => q.piece).length >= MAX_PIECES) { noteNotPlayed(item, 'queue_full'); return; }
+    } else if (queue.filter(q => !q.piece).length >= QUEUE_MAX) {
+      const victim = queue.findIndex(q => !q.piece && !protectedLine(q));
+      if (victim < 0) { noteNotPlayed(item, 'queue_full'); return; }
+      noteNotPlayed(queue.splice(victim, 1)[0], 'queue_full');
+    }
+    const firstOrdinary = protectedLine(item) ? queue.findIndex(q => !protectedLine(q)) : -1;
+    if (firstOrdinary < 0) queue.push(item); else queue.splice(firstOrdinary, 0, item);
+    drain();
+  }
+
+  function handleMessage(m) {
+    if (m.type === 'SPEAK') {
+      const p = m.payload || {};
+      const answerTag = p.answer_to ? ' · 答 ' + p.answer_to : '';
+      pushFeed((p.role === 'assistant' ? '助播' : '主播') + ' · ' + (p.trigger || '') + answerTag, p.text || '');
+      const purpose = p.trigger === 'manual' ? 'manual' : p.trigger === 'keyword' && (p.trace_id || p.answer_to) ? 'reply' : '';
+      enqueue(p.text, m.cmd_id, p.audio_url, p.voice_id, m.task_id, p.piece, purpose, !!p.trace_id, p.tts_revision);
+    } else if (m.type === 'DANMAKU') {
+      const p = m.payload || {};
+      // 真实进场是海量背景噪声，手机伴听页只留能看的内容，否则播报会被瞬间冲走。
+      if (p.msg_type === 'member') return;
+      const label = { chat: '弹幕', follow: '关注', like: '点赞', gift: '礼物' }[p.msg_type] || p.msg_type || '弹幕';
+      pushFeed(label + ' · ' + (p.nickname || '观众'), p.content || '');
+    } else if (m.type === 'STOP_AUDIO') {
+      // 出声权被服务端移交给别的设备（控制台接管、或另一个伴听页顶上来）。
+      // 不清队列的话已下发的音频会继续播完，与新设备叠成回声。
+      cancelPlayback();
+      setStatus('已切换出声设备', '');
+    } else if (m.type === 'REPORT') {
+      const ev = (m.payload || {}).event;
+      if (ev === 'stopped') cancelPlayback();
+      // paused/resumed/state 不停止本机：暂停抑制自动调度，但手动插播仍允许。
+      if (ev && ev !== 'heartbeat' && ev !== 'pong') pushFeed('状态', JSON.stringify(m.payload));
+    } else if (m.type === 'SKIP') {
+      cancelPlayback();
+      setStatus('已跳过', '');
+    } else if (m.type === 'SWITCH_VOICE') {
+      pushFeed('系统', '切换音色');
+    }
+  }
+
+  function connectWs() {
+    if (!listening || (ws && ws.readyState <= 1)) return;
+    clearTimeout(wsTimer);
+    const gen = connectionGen;
+    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+    // role=monitor：手机伴听是「带到现场的出声端」，服务端只把 SPEAK 发给这一路，
+    // PC 控制台那条连接退化成监看（不再本地出声）。不带上它，两端会同时播同一句，
+    // 听到的就像「左右声道不同速 + 轻微回声」——其实是两台设备在放。
+    const url = proto + '://' + location.host + API + '/ws/live/' + tid + '?role=monitor&token=' + encodeURIComponent(token);
+    const socket = new WebSocket(url);
+    ws = socket;
+    const current = () => listening && gen === connectionGen && ws === socket;
+    socket.onopen = () => {
+      if (!current()) return;
+      wsRetry = 0;
+      pill('已连接', 'on');
+      setStatus('已连接，等待播报…', '');
+      ws.send(JSON.stringify({ type: 'PING' }));
+    };
+    socket.onmessage = (ev) => {
+      if (!current()) return;
+      let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+      handleMessage(m);
+    };
+    socket.onclose = (ev) => {
+      if (!current()) return;
+      ws = null;
+      cancelPlayback();
+      pill('未连接', ev.code === 4401 || ev.code === 4404 ? 'err' : '');
+      if (ev.code === 4401) { setStatus('令牌无效，请重新登录', 'err'); return; }
+      if (ev.code === 4404) { setStatus('无权访问该任务', 'err'); return; }
+      if (wsRetry >= 12) { setStatus('连接中断', 'err'); return; }
+      const delay = Math.min(1000 * Math.pow(1.6, wsRetry), 15000);
+      wsRetry++;
+      wsTimer = setTimeout(connectWs, delay);
+      setStatus('连接中断，重试中…', 'err');
+      reportClientError('ws', 'WebSocket 断开 code=' + ev.code, 'wsRetry=' + wsRetry + ' reason=' + (ev.reason || ''));
+    };
+    socket.onerror = () => { if (current()) pill('连接错误', 'err'); };
+  }
+
+  let hbTimer = null;
+  function startHeartbeat() {
+    clearInterval(hbTimer);
+    hbTimer = setInterval(() => {
+      if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'PING' }));
+    }, 20000);
+  }
+
+  function start() {
+    tid = parseInt($('tidInput').value, 10);
+    if (!tid) { setStatus('请填写任务 ID', 'err'); return; }
+    if (!token) { $('loginRow').style.display = 'flex'; setStatus('请先登录同一账号', 'err'); return; }
+    if (listening) return;
+    listening = true;
+    const gen = ++connectionGen;
+    wsRetry = 0;
+    const sel = $('sinkSelect');
+    if (sel && !sel.disabled) {
+      sinkId = sel.value || '';
+      try { localStorage.setItem(SINK_KEY, sinkId); } catch (e) { /* 隐私模式下写不进去，本次会话仍生效 */ }
+    }
+    loadSinks();
+    unlockAudio().then(() => {
+      if (!listening || gen !== connectionGen) return;
+      $('setupCard').style.display = 'none';
+      $('liveCard').style.display = 'block';
+      setStatus('正在连接…', '');
+      connectWs();
+      startHeartbeat();
+    });
+  }
+
+  $('btnStart').addEventListener('click', start);
+  $('btnLogin').addEventListener('click', async () => {
+    try {
+      const res = await fetch(API + '/auth/login', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone: $('phoneInput').value.trim(), password: $('passInput').value })
+      });
+      const j = await res.json();
+      if (!res.ok) throw new Error(j.detail || '登录失败');
+      token = j.access_token;
+      localStorage.setItem('ailive_token', token);
+      $('passInput').value = '';
+      $('loginRow').style.display = 'none';
+      setStatus('登录成功，点「开始伴听」', '');
+    } catch (e) { setStatus(e.message, 'err'); }
+  });
+  $('btnStop').addEventListener('click', () => {
+    listening = false;
+    connectionGen++;
+    clearTimeout(wsTimer);
+    clearInterval(hbTimer);
+    const socket = ws; ws = null;
+    if (socket) { try { socket.close(); } catch (e) {} }
+    cancelPlayback();
+    if (wakeLock) { try { wakeLock.release(); } catch (e) {} wakeLock = null; }
+    $('setupCard').style.display = 'block';
+    $('liveCard').style.display = 'none';
+    setStatus('已断开', '');
+    pill('未连接', '');
+  });
+  $('btnWake').addEventListener('click', async () => {
+    try {
+      if ('wakeLock' in navigator) {
+        wakeLock = await navigator.wakeLock.request('screen');
+        setStatus('已保持亮屏', '');
+      } else {
+        setStatus('浏览器不支持亮屏锁定，请手动保持屏幕点亮', 'err');
+      }
+    } catch (e) { setStatus('亮屏锁定失败，请手动保持屏幕点亮', 'err'); }
+  });
+
+  // 预填 URL 参数
+  const pTid = qs('tid');
+  if (pTid) $('tidInput').value = pTid;
+  token = localStorage.getItem('ailive_token') || '';
+  $('loginRow').style.display = token ? 'none' : 'flex';
+})();
+</script>
+</body>
+</html>

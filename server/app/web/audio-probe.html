@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>手机端声音诊断</title>
+<style>
+  :root{--fg:#16181d;--muted:#6b7280;--line:#e5e7eb;--bg:#fbfbfc;--on:#0f766e;--warn:#b45309;--err:#b91c1c}
+  *{box-sizing:border-box}
+  body{margin:0;padding:16px 14px 48px;background:var(--bg);color:var(--fg);
+       font:15px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+       -webkit-text-size-adjust:100%}
+  h1{font-size:19px;margin:0 0 4px;letter-spacing:.02em}
+  .lead{margin:0 0 18px;color:var(--muted);font-size:13px;line-height:1.65}
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+  .card h2{font-size:14px;margin:0 0 10px;font-weight:600}
+  .row{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px dashed var(--line)}
+  .row:last-child{border-bottom:0}
+  .row .name{flex:1;min-width:0}
+  .row .name b{display:block;font-size:14px;font-weight:600}
+  .row .name small{display:block;color:var(--muted);font-size:12px;line-height:1.5;margin-top:2px}
+  button{appearance:none;border:1px solid var(--line);background:#fff;color:var(--fg);
+         border-radius:9px;padding:9px 14px;font-size:14px;font-family:inherit;cursor:pointer;
+         min-width:76px;transition:background .15s}
+  button:active{background:#f3f4f6}
+  button.on{background:var(--on);border-color:var(--on);color:#fff}
+  button.ghost{color:var(--muted)}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:13px}
+  .kv dt{color:var(--muted)}
+  .kv dd{margin:0;word-break:break-all;font-variant-numeric:tabular-nums}
+  .hint{font-size:12.5px;color:var(--muted);line-height:1.7;margin:10px 0 0;padding:10px 12px;
+        background:#f6f7f9;border-radius:9px}
+  .hint b{color:var(--fg)}
+  .tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:999px;
+       background:#eef2f7;color:var(--muted);margin-left:6px;vertical-align:1px}
+  .warn{color:var(--warn)}
+  #log{font:12px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap;
+       background:#0f1116;color:#c8ccd4;border-radius:10px;padding:12px;max-height:220px;overflow:auto;margin:0}
+</style>
+</head>
+<body>
+
+<h1>手机端声音诊断</h1>
+<p class="lead">把这个页面在<strong>出问题的那台手机</strong>上打开（和伴听页同一个浏览器），逐条按下去听。
+它的作用是分清「滋滋声」到底来自音源、手机播放链路，还是推流端采集——这几段都是本地生成的信号，不经过服务端。</p>
+
+<div class="card">
+  <h2>1. 本地生成的测试音 <span class="tag">不经过服务端</span></h2>
+  <div class="row">
+    <div class="name"><b>A · 数字静音</b><small>0 电平的 WAV，理论上应该完全无声</small></div>
+    <button data-probe="silence">播放</button>
+  </div>
+  <div class="row">
+    <div class="name"><b>B · 100 Hz 正弦</b><small>低频，正常应该很干净</small></div>
+    <button data-probe="tone100">播放</button>
+  </div>
+  <div class="row">
+    <div class="name"><b>C · 1 kHz 正弦</b><small>中频，人耳最敏感的区段</small></div>
+    <button data-probe="tone1k">播放</button>
+  </div>
+  <div class="row">
+    <div class="name"><b>D · 8 kHz 正弦</b><small>高频，上采样/解码问题最容易在这里暴露</small></div>
+    <button data-probe="tone8k">播放</button>
+  </div>
+</div>
+
+<div class="card">
+  <h2>2. 服务端真实音频 <span class="tag">同一份 mp3</span></h2>
+  <div class="row">
+    <div class="name"><b>E · 真实话术音频</b><small>就是伴听页播放的那份文件（24kHz / 48kbps mp3）</small></div>
+    <button data-probe="server" id="btnServer">播放</button>
+  </div>
+  <p class="hint" style="margin-top:12px">
+    <b>怎么读结果：</b><br>
+    · A 就有滋滋声 → 问题在<strong>手机播放链路或扬声器本身</strong>，跟我们的音频文件无关。<br>
+    · A 干净、D 有滋滋声 → 问题在<strong>高频重放或解码上采样</strong>。<br>
+    · A、B、C、D 都干净、只有 E 有 → 问题在<strong>音频文件或传输</strong>（我会按这个方向查）。<br>
+    · 四种都干净、只有直播里听得到 → 问题在<strong>推流端采集</strong>（外放被麦克风回采）。
+  </p>
+</div>
+
+<div class="card">
+  <h2>3. 设备与播放环境</h2>
+  <dl class="kv" id="env"></dl>
+  <button class="ghost" id="btnCopy" style="margin-top:12px">复制以上信息</button>
+</div>
+
+<div class="card">
+  <h2>4. 操作记录</h2>
+  <pre id="log">（按上面的按钮后会在这里记录）</pre>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var logEl = document.getElementById('log');
+  var lines = [];
+  function log(s) {
+    var t = new Date().toTimeString().slice(0, 8);
+    lines.push('[' + t + '] ' + s);
+    logEl.textContent = lines.join('\n');
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+
+  // ---------- 本地信号生成（WAV，16bit 单声道） ----------
+  function encodeWav(samples, sampleRate) {
+    var n = samples.length;
+    var buf = new ArrayBuffer(44 + n * 2);
+    var v = new DataView(buf);
+    function str(off, s) { for (var i = 0; i < s.length; i++) v.setUint8(off + i, s.charCodeAt(i)); }
+    str(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); str(8, 'WAVE');
+    str(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
+    v.setUint16(22, 1, true); v.setUint32(24, sampleRate, true);
+    v.setUint32(28, sampleRate * 2, true); v.setUint16(32, 2, true);
+    v.setUint16(34, 16, true); str(36, 'data'); v.setUint32(40, n * 2, true);
+    for (var i = 0; i < n; i++) {
+      var x = Math.max(-1, Math.min(1, samples[i]));
+      v.setInt16(44 + i * 2, x < 0 ? x * 0x8000 : x * 0x7FFF, true);
+    }
+    return buf;
+  }
+
+  function makeTone(kind) {
+    // 统一 48kHz 生成：与手机音频栈的实际采样率一致，避免生成端引入重采样。
+    var sr = 48000;
+    var dur = kind === 'silence' ? 4 : 3;
+    var n = Math.floor(sr * dur);
+    var out = new Float32Array(n);
+    var fade = Math.floor(sr * 0.02);           // 20ms 淡入淡出，防止起止爆音污染判断
+    if (kind !== 'silence') {
+      var freq = kind === 'tone100' ? 100 : (kind === 'tone1k' ? 1000 : 8000);
+      var amp = 0.25;                            // -12dBFS，留足余量不削波
+      for (var i = 0; i < n; i++) {
+        var g = 1;
+        if (i < fade) g = i / fade;
+        else if (i > n - fade) g = (n - i) / fade;
+        out[i] = Math.sin(2 * Math.PI * freq * i / sr) * amp * g;
+      }
+    }
+    return { buf: encodeWav(out, sr), sampleRate: sr, seconds: dur };
+  }
+
+  var current = null;
+  function stopCurrent() {
+    if (current) { try { current.pause(); current.src = ''; } catch (e) {} current = null; }
+    var bs = document.querySelectorAll('button[data-probe].on');
+    for (var i = 0; i < bs.length; i++) bs[i].classList.remove('on');
+  }
+
+  function playUrl(url, label, meta) {
+    stopCurrent();
+    var a = new Audio(url);
+    a.preload = 'auto';
+    current = a;
+    a.onended = function () { log(label + ' 播放结束' + (meta || '')); stopCurrent(); };
+    a.onerror = function () { log(label + ' 播放失败（onerror）'); stopCurrent(); };
+    Promise.resolve(a.play()).then(function () {
+      log(label + ' 开始播放' + (meta || ''));
+    }).catch(function (e) {
+      log(label + ' 播放被拒绝：' + (e && e.message || e));
+    });
+  }
+
+  var probes = {
+    silence:  { label: 'A 数字静音',   kind: 'silence' },
+    tone100:  { label: 'B 100Hz 正弦', kind: 'tone100' },
+    tone1k:   { label: 'C 1kHz 正弦',  kind: 'tone1k' },
+    tone8k:   { label: 'D 8kHz 正弦',  kind: 'tone8k' }
+  };
+
+  var buttons = document.querySelectorAll('button[data-probe]');
+  for (var i = 0; i < buttons.length; i++) {
+    buttons[i].addEventListener('click', function () {
+      var key = this.getAttribute('data-probe');
+      stopCurrent();
+      this.classList.add('on');
+      if (probes[key]) {
+        var p = probes[key];
+        var t = makeTone(p.kind);
+        var blob = new Blob([t.buf], { type: 'audio/wav' });
+        var url = URL.createObjectURL(blob);
+        playUrl(url, p.label, '（本地 ' + t.sampleRate + 'Hz / ' + t.seconds + 's）');
+      } else if (key === 'server') {
+        playServerSample(this);
+      }
+    });
+  }
+
+  // ---------- 服务端真实音频 ----------
+  var API = '/api/v1';
+  function token() {
+    // 伴听页用 ?token= 传令牌（不进 localStorage），控制台用 localStorage，两种都认。
+    var m = /[?&]token=([^&]+)/.exec(location.search);
+    if (m) return decodeURIComponent(m[1]);
+    try { return localStorage.getItem('ailive_token') || ''; } catch (e) { return ''; }
+  }
+  function playServerSample(btn) {
+    var tk = token();
+    if (!tk) { log('E 真实话术音频：本机没有登录令牌，先在控制台登录一次再回来'); btn.classList.remove('on'); return; }
+    var auth = { Authorization: 'Bearer ' + tk };
+
+    fetch(API + '/scripts', { headers: auth })
+      .then(function (r) { return r.ok ? r.json() : []; })
+      .then(function (list) {
+        var sc = (list || [])[0];
+        var text = sc && sc.text ? String(sc.text).slice(0, 60) : '大家好，欢迎来到直播间。';
+        // 与伴听页走同一个合成入口：命中预合成缓存时就是同一个 mp3 文件。
+        return fetch(API + '/audio/synthesize?text=' + encodeURIComponent(text),
+                     { method: 'POST', headers: auth })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (j) {
+            if (!j || !j.url) { log('E 真实话术音频：拿不到音频地址'); btn.classList.remove('on'); return; }
+            var u = j.url;
+            var i = u.indexOf('/static/audio/');
+            if (i >= 0) u = location.origin + u.slice(i);   // 服务端可能返回 127.0.0.1 的绝对地址
+            log('E 真实话术音频：' + (j.cached ? '命中预合成缓存' : '实时合成') + '，' + j.duration_ms + 'ms，' + u);
+            playUrl(u, 'E 真实话术音频', '（' + j.duration_ms + 'ms）');
+          });
+      })
+      .catch(function (e) { log('E 真实话术音频出错：' + (e && e.message || e)); btn.classList.remove('on'); });
+  }
+
+  // ---------- 设备信息 ----------
+  function collectEnv() {
+    var items = [];
+    items.push(['User-Agent', navigator.userAgent]);
+    items.push(['平台', navigator.platform || '—']);
+    items.push(['CPU 线程', String(navigator.hardwareConcurrency || '—')]);
+    items.push(['屏幕', screen.width + '×' + screen.height + ' @' + (window.devicePixelRatio || 1) + 'x']);
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) {
+      try {
+        var ctx = new AC();
+        items.push(['AudioContext 采样率', ctx.sampleRate + ' Hz']);
+        items.push(['输出通道', String((ctx.destination && ctx.destination.channelCount) || '—')]);
+        items.push(['基延迟 baseLatency', ctx.baseLatency != null ? (ctx.baseLatency * 1000).toFixed(1) + ' ms' : '—']);
+        if (ctx.close) ctx.close();
+      } catch (e) { items.push(['AudioContext', '不可用：' + e.message]); }
+    } else {
+      items.push(['AudioContext', '不支持']);
+    }
+    var a = document.createElement('audio');
+    items.push(['可播 mp3', a.canPlayType('audio/mpeg') || 'no']);
+    items.push(['可播 wav', a.canPlayType('audio/wav') || 'no']);
+    return items;
+  }
+
+  var envList = collectEnv();
+  var dl = document.getElementById('env');
+  for (var k = 0; k < envList.length; k++) {
+    var dt = document.createElement('dt'); dt.textContent = envList[k][0];
+    var dd = document.createElement('dd'); dd.textContent = envList[k][1];
+    dl.appendChild(dt); dl.appendChild(dd);
+  }
+
+  document.getElementById('btnCopy').addEventListener('click', function () {
+    var text = '手机端声音诊断\n' + envList.map(function (x) { return x[0] + ': ' + x[1]; }).join('\n') +
+               '\n\n操作记录:\n' + lines.join('\n');
+    var done = function () { log('已复制到剪贴板'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(function () { log('复制失败，请手动选择文本'); });
+    } else {
+      var ta = document.createElement('textarea');
+      ta.value = text; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); done(); } catch (e) { log('复制失败，请手动选择文本'); }
+      document.body.removeChild(ta);
+    }
+  });
+
+  log('诊断页就绪。建议按 A → B → C → D → E 的顺序逐条播放。');
+})();
+</script>
+</body>
+</html>

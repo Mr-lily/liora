@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="overlay_canvas">#18343B</color>
+    <color name="overlay_ink">#F4F8F6</color>
+    <color name="overlay_muted">#B7CDD0</color>
+    <color name="overlay_brand">#98DFD5</color>
+    <color name="overlay_on_brand">#103432</color>
+    <color name="overlay_soft">#284449</color>
+    <color name="overlay_edge">#536D71</color>
+    <color name="overlay_ready">#493B26</color>
+    <color name="overlay_active">#1D4941</color>
+    <color name="overlay_warning">#F8C785</color>
+    <color name="overlay_error">#FFB4A5</color>
+    <color name="overlay_error_soft">#572C29</color>
+    <color name="overlay_disabled_ink">#B5C5C6</color>
+    <color name="overlay_disabled_fill">#374F52</color>
+    <color name="overlay_ripple">#4098DFD5</color>
+    <color name="overlay_ripple_on_brand">#44103432</color>
+</resources>

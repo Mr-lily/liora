@@ -1,0 +1,17 @@
+{
+  "name": "Liora 直播控制台",
+  "short_name": "Liora",
+  "start_url": "/api/v1/console",
+  "scope": "/api/v1/",
+  "display": "standalone",
+  "background_color": "#090A0C",
+  "theme_color": "#090A0C",
+  "icons": [
+    {
+      "src": "/api/v1/console/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
