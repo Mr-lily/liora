@@ -1,0 +1,4 @@
+# Optional, for .docx preview only. The basic server and demo need only Python 3.11+.
+python-docx==1.2.0
+lxml==6.2.1
+typing_extensions==4.16.0

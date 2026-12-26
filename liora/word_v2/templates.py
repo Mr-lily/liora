@@ -1,0 +1,185 @@
+"""两套版本化模板：``hotel_v1``（酒店）、``annual_card_v1``（文旅年卡）。
+
+模板字段对齐契约 GET /config 返回：
+``template_id / version / product_type / steps[]``，每步含
+``order, name, allowed_fact_types, required_conditions, transition, style,
+examples, max_chars``。
+
+人工范例纪律（契约第 3 节）：
+- 必须用**虚构脱敏数据**；每份价不能写成人均。
+- 「周一到周四、节假日除外」两个条件都必须带。
+- 不同周末补差没核对就留空（写「周末补差未核对，暂不说明」），不编造金额。
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from .rules import (STEP_ENDORSEMENT, STEP_MECHANISM, STEP_OFFER, STEP_PAIN,
+                    STEP_SELLING, STEP_USAGE, STEP_WELCOME)
+
+
+@dataclass
+class StepSpec:
+    order: int
+    key: str
+    name: str
+    allowed_fact_types: list[str]
+    required_conditions: list[str]
+    transition: str
+    style: str
+    examples: list[str] = field(default_factory=list)
+    max_chars: int = 120
+
+
+@dataclass
+class TemplateSpec:
+    template_id: str
+    version: str
+    product_type: str
+    steps: list[StepSpec]
+
+    def step_by_key(self, key: str) -> StepSpec | None:
+        for step in self.steps:
+            if step.key == key:
+                return step
+        return None
+
+
+_HOTEL_STEPS = [
+    StepSpec(
+        order=1, key=STEP_WELCOME, name="欢迎开场",
+        allowed_fact_types=["statement"],
+        required_conditions=[],
+        transition="先打招呼留人",
+        style="口语、亲切，不喊口号",
+        examples=['欢迎来到示例直播间，先介绍今天的内容。'],
+    ),
+    StepSpec(
+        order=2, key=STEP_PAIN, name="痛点顾虑",
+        allowed_fact_types=["statement", "limit"],
+        required_conditions=[],
+        transition="顺着观众顾虑讲",
+        style="说人话，不贬低同行",
+        examples=['选择前先看适用条件。'],
+    ),
+    StepSpec(
+        order=3, key=STEP_SELLING, name="卖点优势",
+        allowed_fact_types=["rights", "statement", "room_type"],
+        required_conditions=[],
+        transition="转到产品卖点",
+        style="只讲材料里有的优势",
+        examples=['本例只介绍一项已核实的特点。'],
+    ),
+    StepSpec(
+        order=4, key=STEP_USAGE, name="使用方式",
+        allowed_fact_types=["limit", "date_range", "statement"],
+        required_conditions=["预约方式"],
+        transition="讲怎么领取和使用",
+        style="步骤清楚，不替观众做决定",
+        examples=['按已确认的说明操作。'],
+    ),
+    StepSpec(
+        order=5, key=STEP_MECHANISM, name="权益机制",
+        allowed_fact_types=["rights", "room_type", "date_range"],
+        required_conditions=["包含项目", "适用日期"],
+        transition="讲套餐包含什么",
+        style="权益一条条列，不含的项目也要说明",
+        examples=['本例只使用已核实的条款。'],
+    ),
+    StepSpec(
+        order=6, key=STEP_OFFER, name="上链接",
+        allowed_fact_types=["price", "date_range", "limit"],
+        required_conditions=["价格", "适用日期", "限制条件"],
+        transition="标题本身不播，标题下正文保留",
+        style="价格与计价单位绑定，条件不省略",
+        examples=['需要时查看当前商品说明。'],
+    ),
+    StepSpec(
+        order=7, key=STEP_ENDORSEMENT, name="口碑背书",
+        allowed_fact_types=["statement"],
+        required_conditions=[],
+        transition="收尾建立信任",
+        style="只讲有据可查的口碑，不编评价",
+        examples=['可自行核对已确认的说明。'],
+    ),
+]
+
+_CARD_STEPS = [
+    StepSpec(
+        order=1, key=STEP_WELCOME, name="欢迎开场",
+        allowed_fact_types=["statement"],
+        required_conditions=[],
+        transition="先打招呼留人",
+        style="口语、亲切",
+        examples=['欢迎来到示例直播间，今天介绍示例产品。'],
+    ),
+    StepSpec(
+        order=2, key=STEP_PAIN, name="痛点顾虑",
+        allowed_fact_types=["statement", "limit"],
+        required_conditions=[],
+        transition="顺着顾虑讲",
+        style="不夸大省心程度",
+        examples=['出发前请先核对适用范围。'],
+    ),
+    StepSpec(
+        order=3, key=STEP_SELLING, name="卖点优势",
+        allowed_fact_types=["rights", "statement"],
+        required_conditions=[],
+        transition="转到卖点",
+        style="只讲卡面写明的权益",
+        examples=['请核对当前清单。'],
+    ),
+    StepSpec(
+        order=4, key=STEP_USAGE, name="使用方式",
+        allowed_fact_types=["limit", "date_range", "statement"],
+        required_conditions=["核销方式", "适用日期"],
+        transition="讲怎么入园使用",
+        style="流程清楚",
+        examples=['请按已确认的使用步骤操作。'],
+    ),
+    StepSpec(
+        order=5, key=STEP_MECHANISM, name="权益机制",
+        allowed_fact_types=["rights", "date_range"],
+        required_conditions=["包含景区", "适用日期"],
+        transition="讲包含哪些景区",
+        style="名单逐条列，不含的单独说明",
+        examples=['有效期以已核实的资料为准。'],
+    ),
+    StepSpec(
+        order=6, key=STEP_OFFER, name="上链接",
+        allowed_fact_types=["price", "date_range", "limit"],
+        required_conditions=["价格", "适用日期", "限制条件"],
+        transition="标题本身不播，标题下正文保留",
+        style="价格与单位绑定，条件不省略",
+        examples=['下单前请看页面的当前说明。'],
+    ),
+    StepSpec(
+        order=7, key=STEP_ENDORSEMENT, name="口碑背书",
+        allowed_fact_types=["statement"],
+        required_conditions=[],
+        transition="收尾",
+        style="不编好评",
+        examples=['请核对已确认的规则。'],
+    ),
+]
+
+TEMPLATES: dict[str, TemplateSpec] = {
+    "hotel_v1": TemplateSpec(
+        template_id="hotel_v1", version="v1", product_type="hotel", steps=_HOTEL_STEPS,
+    ),
+    "annual_card_v1": TemplateSpec(
+        template_id="annual_card_v1", version="v1", product_type="annual_card", steps=_CARD_STEPS,
+    ),
+}
+
+
+def get_template(template_id: str) -> TemplateSpec:
+    """按 ID 取模板；未知 ID 抛 KeyError（调用方 C4 负责回 400）。"""
+    if template_id not in TEMPLATES:
+        raise KeyError(f"未知模板：{template_id}")
+    return TEMPLATES[template_id]
+
+
+def list_templates() -> list[TemplateSpec]:
+    return list(TEMPLATES.values())
