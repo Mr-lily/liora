@@ -59,4 +59,4 @@ cp .env.example .env
 
 在 `server` 下运行 `python -m pip install -r requirements-test.txt`、`python -m pytest -q`。另见 [验证与明确未验证项](docs/VERIFICATION.md)。公开测试不需要供应商账号、生产数据或 APK。仓库不会声称已替你开通第三方服务、已通过真实直播平台验收，或达到了某个观众响应时延。
 
-**公开源码供查看，不附加项目级开源许可。** 第三方的独立许可不受影响。见 [第三方依赖](THIRD_PARTY.md) 与 [安全部署说明](SECURITY.md)。
+**有权授权的原创代码采用 [MITNC 1.1（No Capture）](LICENSE)。** 许可范围与例外见 [LICENSE-SCOPE.md](LICENSE-SCOPE.md)，本许可不授予托管服务、账号或平台授权。 第三方的独立许可不受影响。见 [第三方依赖](THIRD_PARTY.md) 与 [安全部署说明](SECURITY.md)。
